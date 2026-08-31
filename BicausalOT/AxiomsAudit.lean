@@ -129,3 +129,8 @@ import BicausalOT.Basic
 -- E3-D: measurable feasible strategies in the Borel model
 #print axioms MultiPeriod.measurableSet_feasGraph_fiber_hit_of_measurable
 #print axioms MultiPeriod.exists_measurable_feasible_strategy
+
+-- Attainment of the outer infimum over initial couplings (Feller/lsc model)
+#print axioms MultiPeriod.exists_optimal_initial_coupling
+#print axioms MultiPeriod.bellman_value_attained_multi
+#print axioms MultiPeriod.exists_minimizing_pair_multi

@@ -499,6 +499,233 @@ theorem bellman_value_attained_measurable (T : ℕ)
     fun h₀ => costGo_eq_VGo_of_optimal c T (fun _ _ => inferInstance)
       γopt hmem hopt T 0 (by omega) h₀⟩
 
+/-! ## Attainment of the OUTER infimum: an optimal initial coupling
+
+`bellman_value_attained_measurable` turns the INNER (strategy) infimum of
+`bellman_value_eq_multi` into a minimum, pointwise in the initial history.
+What is left is the OUTER infimum, over the initial couplings
+`γ₀ ∈ CouplingSet₀ μ₀ ν₀`.  In the Feller/lsc model it is attained too, by
+exactly the Weierstrass argument that `lowerSemicontinuous_stageMin` runs
+stagewise:
+
+* reindexed over the Polish space `WeakP (X 0 × Y 0)` of probability
+  measures on the initial history space, `CouplingSet₀ μ₀ ν₀` is COMPACT
+  (`isCompact_probabilityMeasure_marginals`: tightness of the marginals +
+  Prokhorov + closedness of the marginal constraints) and NONEMPTY (the
+  independent coupling `μ₀.prod ν₀`);
+* `VGo c κμ κν T 0` is lower semicontinuous on `PairHist X Y 0` — which
+  *is* `X 0 × Y 0` — by `lowerSemicontinuous_VGo`, so
+  `γ₀ ↦ ∫⁻ h₀, VGo c κμ κν T 0 h₀ ∂γ₀` is lower semicontinuous for the weak
+  topology (`lowerSemicontinuous_lintegral_probabilityMeasure`);
+* `LowerSemicontinuousOn.exists_isMinOn` concludes.
+
+Combined with `bellman_value_attained_measurable`, the FULL two-level
+infimum of `bellman_value_eq_multi` becomes a MINIMUM, attained at an
+explicit pair `(γ₀*, γopt)` — `bellman_value_attained_multi`.
+
+Note on types: `PairHist X Y 0` is *definitionally* `X 0 × Y 0`, and its
+recursive topology / σ-algebra are definitionally the product ones.  That is
+what lets the value function `VGo c κμ κν T 0` be read as a function on
+`X 0 × Y 0` and integrated against a `Measure (X 0 × Y 0)`, exactly as
+`bellman_value_eq_multi` already does. -/
+
+omit [∀ n, TopologicalSpace (X n)] [∀ n, PolishSpace (X n)]
+  [∀ n, BorelSpace (X n)] [∀ n, TopologicalSpace (Y n)]
+  [∀ n, PolishSpace (Y n)] [∀ n, BorelSpace (Y n)] in
+/-- **Reindexing bridge for the initial couplings.**  The infimum over
+    `CouplingSet₀ μ₀ ν₀ ⊆ Measure (X 0 × Y 0)` equals the infimum over the
+    Polish space `WeakP (X 0 × Y 0)` of probability measures satisfying the
+    same marginal constraints: legitimate because a coupling of probability
+    marginals is itself a probability measure (`CouplingSet₀.measure_univ`).
+    The `CouplingSet₀` analogue of `iInf_feas_eq_iInf_feasGraph`. -/
+theorem iInf_couplingSet₀_eq_iInf_weakP
+    (μ₀ : Measure (X 0)) [IsProbabilityMeasure μ₀] (ν₀ : Measure (Y 0))
+    (f : X 0 × Y 0 → ℝ≥0∞) :
+    (⨅ (γ₀ : Measure (X 0 × Y 0)) (_ : γ₀ ∈ CouplingSet₀ μ₀ ν₀),
+        ∫⁻ h₀, f h₀ ∂γ₀)
+      = ⨅ (γ : WeakP (X 0 × Y 0)) (_ : γ.toMeasure ∈ CouplingSet₀ μ₀ ν₀),
+          ∫⁻ h₀, f h₀ ∂γ.toMeasure := by
+  refine le_antisymm (le_iInf₂ fun γ hγ => iInf₂_le γ.toMeasure hγ) ?_
+  refine le_iInf₂ fun γm hγm => ?_
+  haveI hpm : IsProbabilityMeasure γm := ⟨CouplingSet₀.measure_univ hγm⟩
+  exact iInf₂_le
+    (show WeakP (X 0 × Y 0) from
+      (⟨γm, hpm⟩ : ProbabilityMeasure (X 0 × Y 0))) hγm
+
+/-- The initial coupling set, reindexed over `WeakP (X 0 × Y 0)`, is compact
+    in the topology of weak convergence: couplings of two fixed marginals on
+    Borel Polish spaces form a compact set
+    (`isCompact_probabilityMeasure_marginals`, which is unconditional in the
+    two target measures). -/
+theorem isCompact_couplingSet₀_weakP
+    (μ₀ : Measure (X 0)) (ν₀ : Measure (Y 0)) :
+    IsCompact {γ : WeakP (X 0 × Y 0) | γ.toMeasure ∈ CouplingSet₀ μ₀ ν₀} :=
+  isCompact_probabilityMeasure_marginals μ₀ ν₀
+
+omit [∀ n, TopologicalSpace (X n)] [∀ n, PolishSpace (X n)]
+  [∀ n, BorelSpace (X n)] [∀ n, TopologicalSpace (Y n)]
+  [∀ n, BorelSpace (Y n)] in
+/-- The initial coupling set, reindexed over `WeakP (X 0 × Y 0)`, is
+    nonempty: the independent coupling `μ₀.prod ν₀` is a probability measure
+    with the prescribed marginals (F1). -/
+theorem couplingSet₀_weakP_nonempty
+    (μ₀ : Measure (X 0)) [IsProbabilityMeasure μ₀]
+    (ν₀ : Measure (Y 0)) [IsProbabilityMeasure ν₀] :
+    {γ : WeakP (X 0 × Y 0) | γ.toMeasure ∈ CouplingSet₀ μ₀ ν₀}.Nonempty :=
+  ⟨show WeakP (X 0 × Y 0) from
+      (⟨μ₀.prod ν₀, inferInstance⟩ : ProbabilityMeasure (X 0 × Y 0)),
+    Measure.map_fst_prod_of_isProbabilityMeasure μ₀ ν₀,
+    Measure.map_snd_prod_of_isProbabilityMeasure μ₀ ν₀⟩
+
+/-- **The integrated Bellman value is lower semicontinuous in the initial
+    coupling.**  In the Feller/lsc model `VGo c κμ κν T 0` is lower
+    semicontinuous on the initial history space (`lowerSemicontinuous_VGo`
+    at `t = 0`, where `PairHist X Y 0` is definitionally `X 0 × Y 0`), and
+    integration against a probability measure preserves lower
+    semicontinuity for the weak topology
+    (`lowerSemicontinuous_lintegral_probabilityMeasure`). -/
+theorem lowerSemicontinuous_lintegral_VGo (T : ℕ)
+    (hκμ_cont : ∀ t, Continuous (κμP t))
+    (hκν_cont : ∀ t, Continuous (κνP t))
+    (hc : ∀ t, LowerSemicontinuous (c t)) :
+    LowerSemicontinuous (fun γ : WeakP (X 0 × Y 0) =>
+      ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+        (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀
+        ∂γ.toMeasure) := by
+  have hlsc : LowerSemicontinuous
+      (fun h₀ : X 0 × Y 0 =>
+        VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+          (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀) :=
+    lowerSemicontinuous_VGo κμP κνP c hκμ_cont hκν_cont hc T 0
+  exact lowerSemicontinuous_lintegral_probabilityMeasure hlsc
+
+/-- **Attainment of the OUTER infimum (Phase 5, initial-coupling half).**
+    In the Feller/lsc model there is an initial coupling `γ₀*` of `μ₀` and
+    `ν₀` minimising the integrated Bellman value: a lower semicontinuous
+    function on a nonempty compact set attains its infimum
+    (`LowerSemicontinuousOn.exists_isMinOn`), applied here to the weakly
+    compact set of couplings.  This is the `γ₀`-side companion of
+    `bellman_value_attained_measurable`. -/
+theorem exists_optimal_initial_coupling (T : ℕ)
+    (μ₀ : Measure (X 0)) [IsProbabilityMeasure μ₀]
+    (ν₀ : Measure (Y 0)) [IsProbabilityMeasure ν₀]
+    (hκμ_cont : ∀ t, Continuous (κμP t))
+    (hκν_cont : ∀ t, Continuous (κνP t))
+    (hc : ∀ t, LowerSemicontinuous (c t)) :
+    ∃ γ₀ : Measure (X 0 × Y 0), γ₀ ∈ CouplingSet₀ μ₀ ν₀ ∧
+      IsProbabilityMeasure γ₀ ∧
+      ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+          (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀ ∂γ₀
+        = ⨅ (γ₀' : Measure (X 0 × Y 0)) (_ : γ₀' ∈ CouplingSet₀ μ₀ ν₀),
+            ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+              (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀ ∂γ₀' := by
+  obtain ⟨γstar, hmem, hmin⟩ :=
+    LowerSemicontinuousOn.exists_isMinOn
+      (couplingSet₀_weakP_nonempty (X := X) (Y := Y) μ₀ ν₀)
+      (isCompact_couplingSet₀_weakP (X := X) (Y := Y) μ₀ ν₀)
+      ((lowerSemicontinuous_lintegral_VGo κμP κνP c T hκμ_cont hκν_cont
+        hc).lowerSemicontinuousOn _)
+  refine ⟨γstar.toMeasure, hmem, inferInstance, ?_⟩
+  have hbridge :
+      (⨅ (γ₀' : Measure (X 0 × Y 0)) (_ : γ₀' ∈ CouplingSet₀ μ₀ ν₀),
+          ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+            (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀ ∂γ₀')
+        = ⨅ (γ : WeakP (X 0 × Y 0))
+            (_ : γ.toMeasure ∈ CouplingSet₀ μ₀ ν₀),
+            ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+              (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀
+              ∂γ.toMeasure :=
+    iInf_couplingSet₀_eq_iInf_weakP (X := X) (Y := Y) μ₀ ν₀ _
+  rw [hbridge]
+  exact le_antisymm (le_iInf₂ fun γ hγ => isMinOn_iff.mp hmin γ hγ)
+    (iInf₂_le γstar hmem)
+
+/-! ## The full two-level infimum is a minimum -/
+
+/-- **Phase 5, full attainment.**  In the Feller/lsc model the two-level
+    infimum of `bellman_value_eq_multi` — over initial couplings AND over
+    pointwise feasible strategies — is a MINIMUM: it is attained at an
+    explicit pair `(γ₀*, γopt)` consisting of a weakly optimal initial
+    coupling (`exists_optimal_initial_coupling`) and a stagewise exactly
+    optimal, plain-Borel measurable strategy
+    (`bellman_value_attained_measurable`).  The two halves are independent:
+    the strategy attains the value pointwise in `h₀`, hence after
+    integration against *any* initial coupling, and the coupling then
+    minimises what is left. -/
+theorem bellman_value_attained_multi (T : ℕ)
+    (μ₀ : Measure (X 0)) [IsProbabilityMeasure μ₀]
+    (ν₀ : Measure (Y 0)) [IsProbabilityMeasure ν₀]
+    (hκμ_cont : ∀ t, Continuous (κμP t))
+    (hκν_cont : ∀ t, Continuous (κνP t))
+    (hc : ∀ t, LowerSemicontinuous (c t)) :
+    ∃ (γ₀ : Measure (X 0 × Y 0)) (γopt : Strat X Y),
+      γ₀ ∈ CouplingSet₀ μ₀ ν₀ ∧
+      IsProbabilityMeasure γ₀ ∧
+      (∀ t h, γopt t h ∈ Feas (fun t x => (κμP t x : Measure (X (t + 1))))
+        (fun t y => (κνP t y : Measure (Y (t + 1)))) t h) ∧
+      (∀ t, ∃ φ : PairHist X Y t → WeakP (X (t + 1) × Y (t + 1)),
+        Measurable φ ∧ ∀ h, γopt t h = (φ h).toMeasure) ∧
+      ∫⁻ h₀, costGo c γopt T 0 h₀ ∂γ₀
+        = ⨅ (γ₀' : Measure (X 0 × Y 0)) (γ : Strat X Y)
+            (_ : γ₀' ∈ CouplingSet₀ μ₀ ν₀)
+            (_ : ∀ t h, γ t h ∈ Feas
+              (fun t x => (κμP t x : Measure (X (t + 1))))
+              (fun t y => (κνP t y : Measure (Y (t + 1)))) t h),
+            ∫⁻ h₀, costGo c γ T 0 h₀ ∂γ₀' := by
+  obtain ⟨γopt, hfeas, hφ, hcost⟩ :=
+    bellman_value_attained_measurable κμP κνP c T hκμ_cont hκν_cont hc
+  obtain ⟨γ₀, hγ₀mem, hγ₀prob, hγ₀min⟩ :=
+    exists_optimal_initial_coupling κμP κνP c T μ₀ ν₀ hκμ_cont hκν_cont hc
+  refine ⟨γ₀, γopt, hγ₀mem, hγ₀prob, hfeas, hφ, ?_⟩
+  have hmulti :=
+    bellman_value_eq_multi' (fun t x => (κμP t x : Measure (X (t + 1))))
+      (fun t y => (κνP t y : Measure (Y (t + 1)))) c T μ₀ ν₀
+      (fun _ _ => inferInstance) (fun _ _ => inferInstance)
+  calc ∫⁻ h₀, costGo c γopt T 0 h₀ ∂γ₀
+      = ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+          (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀ ∂γ₀ :=
+        lintegral_congr fun h₀ => hcost h₀
+    _ = ⨅ (γ₀' : Measure (X 0 × Y 0)) (_ : γ₀' ∈ CouplingSet₀ μ₀ ν₀),
+          ∫⁻ h₀, VGo c (fun t x => (κμP t x : Measure (X (t + 1))))
+            (fun t y => (κνP t y : Measure (Y (t + 1)))) T 0 h₀ ∂γ₀' :=
+        hγ₀min
+    _ = ⨅ (γ₀' : Measure (X 0 × Y 0)) (γ : Strat X Y)
+          (_ : γ₀' ∈ CouplingSet₀ μ₀ ν₀)
+          (_ : ∀ t h, γ t h ∈ Feas
+            (fun t x => (κμP t x : Measure (X (t + 1))))
+            (fun t y => (κνP t y : Measure (Y (t + 1)))) t h),
+          ∫⁻ h₀, costGo c γ T 0 h₀ ∂γ₀' := hmulti.symm
+
+/-- **Phase 5, full attainment — competitor form.**  Unfolding the infimum
+    of `bellman_value_attained_multi`: the exhibited pair `(γ₀*, γopt)` is
+    feasible, its strategy half is plain-Borel measurable, and no feasible
+    competitor `(γ₀', γ)` does better.  This is the statement "the
+    `T`-period bicausal optimal transport problem has an optimal solution"
+    in the Feller/lsc model. -/
+theorem exists_minimizing_pair_multi (T : ℕ)
+    (μ₀ : Measure (X 0)) [IsProbabilityMeasure μ₀]
+    (ν₀ : Measure (Y 0)) [IsProbabilityMeasure ν₀]
+    (hκμ_cont : ∀ t, Continuous (κμP t))
+    (hκν_cont : ∀ t, Continuous (κνP t))
+    (hc : ∀ t, LowerSemicontinuous (c t)) :
+    ∃ (γ₀ : Measure (X 0 × Y 0)) (γopt : Strat X Y),
+      γ₀ ∈ CouplingSet₀ μ₀ ν₀ ∧
+      (∀ t h, γopt t h ∈ Feas (fun t x => (κμP t x : Measure (X (t + 1))))
+        (fun t y => (κνP t y : Measure (Y (t + 1)))) t h) ∧
+      (∀ t, ∃ φ : PairHist X Y t → WeakP (X (t + 1) × Y (t + 1)),
+        Measurable φ ∧ ∀ h, γopt t h = (φ h).toMeasure) ∧
+      ∀ (γ₀' : Measure (X 0 × Y 0)) (γ : Strat X Y),
+        γ₀' ∈ CouplingSet₀ μ₀ ν₀ →
+        (∀ t h, γ t h ∈ Feas (fun t x => (κμP t x : Measure (X (t + 1))))
+          (fun t y => (κνP t y : Measure (Y (t + 1)))) t h) →
+        ∫⁻ h₀, costGo c γopt T 0 h₀ ∂γ₀
+          ≤ ∫⁻ h₀, costGo c γ T 0 h₀ ∂γ₀' := by
+  obtain ⟨γ₀, γopt, hγ₀mem, -, hfeas, hφ, hval⟩ :=
+    bellman_value_attained_multi κμP κνP c T μ₀ ν₀ hκμ_cont hκν_cont hc
+  refine ⟨γ₀, γopt, hγ₀mem, hfeas, hφ, fun γ₀' γ hmem' hfeas' => ?_⟩
+  rw [hval]
+  exact iInf_le_of_le γ₀' (iInf_le_of_le γ
+    (iInf_le_of_le hmem' (iInf_le _ hfeas')))
 end MultiPeriod
 
 end
