@@ -6,7 +6,7 @@ transport, together with the descriptive-set-theoretic results it requires.
 ## Build status
 
 Builds against **mathlib master `edc39bf7`** (toolchain `v4.33.0-rc1`):
-8725 jobs, 0 errors, 0 warnings. 75 of 75 `#print axioms` reports list only
+8725 jobs, 0 errors, 0 warnings. 78 of 78 `#print axioms` reports list only
 `[propext, Classical.choice, Quot.sound]`. No `sorry`, no custom axioms.
 
 ## What is here
